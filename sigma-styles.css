@@ -281,7 +281,7 @@ body.pantalla-acceso{align-items:center;justify-content:center;padding:1.5rem;}
 .msg-info{background:var(--amber-glow);color:var(--amber-400);border:1px solid rgba(139,108,242,.35);border-radius:var(--radius-sm);padding:.6rem .8rem;font-size:.82rem;margin-bottom:.9rem;}
 .campo-clave{position:relative;}
 .campo-clave input{padding-right:4.2rem;}
-.campo-clave .ver{position:absolute;right:.35rem;top:50%;transform:translateY(-50%);padding:.25rem .55rem;font-size:.7rem;box-shadow:none;}
+.campo-clave .ver{position:absolute;right:.35rem;bottom:6px;padding:.25rem .55rem;font-size:.7rem;box-shadow:none;}
 .ayuda{font-size:.74rem;color:var(--steel-400);margin-top:.3rem;}
 
 .badge-rol-admin{color:#ff8ab8;background:rgba(255,111,168,.16);}
