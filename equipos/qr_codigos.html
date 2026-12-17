@@ -6,6 +6,7 @@
 <title>SIGMA — Códigos QR | Ingenio Bella Vista</title>
 <link rel="stylesheet" href="../sigma-styles.css">
 <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
 <script src="../sigma-utils.js"></script>
 <style>
   .qr-toolbar{display:flex;gap:.8rem;align-items:flex-end;flex-wrap:wrap;margin-bottom:1.2rem;}
@@ -15,16 +16,11 @@
   .qr-card .codigo{margin-top:.6rem;font-weight:600;color:var(--amber-500);font-size:.8rem;}
   .qr-card .meta{font-size:.72rem;color:var(--steel-400);margin-top:.1rem;}
 
-  /* Vista de impresión: una etiqueta por equipo, sin nav ni sombras */
-  @media print{
-    body{background:#fff;}
-    .sigma-nav,.qr-toolbar,.panel-head .btn,.no-print{display:none!important;}
-    .container{max-width:none;padding:0;}
-    .qr-grid{grid-template-columns:repeat(4,1fr);gap:.4cm;}
-    .qr-card{border:1px solid #999;box-shadow:none;background:#fff;color:#000;break-inside:avoid;}
-    .qr-card .codigo{color:#000;}
-    .qr-card .meta{color:#333;}
-  }
+  .qr-card{cursor:pointer;display:block;position:relative;border:2px solid transparent;}
+  .qr-card.marcada{border-color:var(--amber-500);}
+  .qr-card input{position:absolute;top:.6rem;left:.6rem;width:20px;height:20px;accent-color:#8b6cf2;}
+  .qr-acciones{display:flex;gap:.6rem;flex-wrap:wrap;align-items:center;margin-bottom:1.2rem;}
+  .qr-acciones #contador{font-size:.85rem;color:var(--steel-400);margin-left:auto;}
 </style>
 </head>
 <body>
@@ -34,13 +30,14 @@
 <div class="container">
   <div class="panel-head">
     <h1>Códigos QR de equipos</h1>
-    <button class="no-print" id="btn-imprimir">Imprimir etiquetas</button>
+    <button id="btn-pdf" disabled>Descargar PDF</button>
   </div>
 
   <p style="font-size:.85rem;color:var(--steel-400);max-width:60ch;">
     Cada QR abre directamente la hoja de vida del equipo. Pegalo en la
     máquina para identificarla al instante y cargar mediciones u órdenes
-    de trabajo escaneando con el celular.
+    de trabajo escaneando con el celular. Marcá los equipos que quieras
+    imprimir y tocá «Descargar PDF».
   </p>
 
   <div class="filter-bar qr-toolbar no-print">
@@ -49,13 +46,23 @@
       <input type="text" id="filtro-texto" placeholder="Código, sector, máquina…">
     </div>
     <div class="field">
-      <label>Tamaño de etiqueta</label>
+      <label>Sector</label>
+      <select id="filtro-sector"><option value="">Todos</option></select>
+    </div>
+    <div class="field">
+      <label>Tamaño de etiqueta en el PDF</label>
       <select id="tamano-qr">
-        <option value="110">Chica (110px)</option>
-        <option value="150" selected>Media (150px)</option>
-        <option value="200">Grande (200px)</option>
+        <option value="chica">Chica (QR 30 mm, 20 por hoja)</option>
+        <option value="media" selected>Media (QR 45 mm, 12 por hoja)</option>
+        <option value="grande">Grande (QR 70 mm, 6 por hoja)</option>
       </select>
     </div>
+  </div>
+
+  <div class="qr-acciones">
+    <button type="button" class="secondary" id="btn-todos">Marcar los que se ven</button>
+    <button type="button" class="secondary" id="btn-ninguno">Desmarcar todo</button>
+    <span id="contador">0 seleccionados</span>
   </div>
 
   <div class="qr-grid" id="qr-grid">
@@ -69,54 +76,124 @@ document.getElementById("nav-slot").innerHTML = sigmaRenderNav("qr", "../");
 // Carpeta equipos/ donde vive esta página → así el QR apunta bien sin importar el dominio
 const BASE_EQUIPOS_URL = new URL(".", window.location.href).href;
 
+// Etiquetas en hoja A4 (medidas en mm)
+const FORMATOS = {
+  chica:  {cols:4, filas:5, qr:30, letra:8},
+  media:  {cols:3, filas:4, qr:45, letra:9},
+  grande: {cols:2, filas:3, qr:70, letra:11}
+};
+
 let equipos = [];
+let visibles = [];
+const marcados = new Set();   // se conserva al cambiar el buscador o el sector
+
+function crearQR(div, codigo, size){
+  new QRCode(div, {
+    text: BASE_EQUIPOS_URL + sigmaRutaEquipo(codigo),
+    width: size,
+    height: size,
+    colorDark: "#14181c",
+    colorLight: "#ffffff",
+    correctLevel: QRCode.CorrectLevel.M
+  });
+}
 
 function pintarQR(lista){
   const grid = document.getElementById("qr-grid");
-  const size = parseInt(document.getElementById("tamano-qr").value, 10);
-
   if(!lista.length){
     grid.innerHTML = `<div class="empty-state">Sin equipos que coincidan con el filtro.</div>`;
     return;
   }
 
   grid.innerHTML = lista.map(e => `
-    <div class="plate qr-card">
+    <label class="plate qr-card${marcados.has(e.Codigo_SIGMA) ? " marcada" : ""}">
+      <input type="checkbox" value="${e.Codigo_SIGMA}" ${marcados.has(e.Codigo_SIGMA) ? "checked" : ""}>
       <div class="qr-holder" data-codigo="${e.Codigo_SIGMA}"></div>
       <div class="codigo">${e.Codigo_SIGMA}</div>
       <div class="meta">${e.Maquina||""}</div>
       <div class="meta">${e.Sector||""}${e.Ubicacion?" · "+e.Ubicacion:""}</div>
-    </div>`).join("");
+    </label>`).join("");
 
-  document.querySelectorAll(".qr-holder").forEach(div => {
-    const url = BASE_EQUIPOS_URL + sigmaRutaEquipo(div.dataset.codigo);
-    new QRCode(div, {
-      text: url,
-      width: size,
-      height: size,
-      colorDark: "#14181c",
-      colorLight: "#ffffff",
-      correctLevel: QRCode.CorrectLevel.M
-    });
-  });
+  grid.querySelectorAll(".qr-holder").forEach(div => crearQR(div, div.dataset.codigo, 130));
+}
+
+function actualizarContador(){
+  const n = marcados.size;
+  document.getElementById("contador").textContent = n === 1 ? "1 seleccionado" : `${n} seleccionados`;
+  document.getElementById("btn-pdf").disabled = !n;
 }
 
 function aplicarFiltro(){
   const texto = document.getElementById("filtro-texto").value.toLowerCase();
-  const filtrados = equipos.filter(e =>
+  const sector = document.getElementById("filtro-sector").value;
+  visibles = equipos.filter(e =>
+    (!sector || e.Sector === sector) &&
     `${e.Codigo_SIGMA} ${e.Sector} ${e.Ubicacion} ${e.Maquina}`.toLowerCase().includes(texto)
   );
-  pintarQR(filtrados);
+  pintarQR(visibles);
+}
+
+function descargarPDF(){
+  const lista = equipos.filter(e => marcados.has(e.Codigo_SIGMA));
+  const f = FORMATOS[document.getElementById("tamano-qr").value];
+  const { jsPDF } = window.jspdf;
+  const pdf = new jsPDF({unit:"mm", format:"a4"});
+  const margen = 8, ancho = (210 - 2*margen) / f.cols, alto = (297 - 2*margen) / f.filas;
+  const porHoja = f.cols * f.filas;
+  const linea = f.letra * 0.42;
+
+  lista.forEach((e, i) => {
+    if(i && i % porHoja === 0) pdf.addPage();
+    const x = margen + (i % f.cols) * ancho;
+    const y = margen + Math.floor((i % porHoja) / f.cols) * alto;
+    const centro = x + ancho/2;
+
+    pdf.setDrawColor(150); pdf.setLineWidth(0.2);
+    pdf.rect(x, y, ancho, alto);   // guía de corte
+
+    const temp = document.createElement("div");
+    crearQR(temp, e.Codigo_SIGMA, 400);
+    pdf.addImage(temp.querySelector("canvas").toDataURL("image/png"), "PNG", centro - f.qr/2, y + 4, f.qr, f.qr);
+
+    let ty = y + 4 + f.qr + linea + 1;
+    pdf.setFont("helvetica","bold"); pdf.setFontSize(f.letra + 1);
+    pdf.text(e.Codigo_SIGMA, centro, ty, {align:"center"});
+    pdf.setFont("helvetica","normal"); pdf.setFontSize(f.letra);
+    const textos = [
+      ...pdf.splitTextToSize(String(e.Maquina||""), ancho - 4).slice(0,2),
+      ...pdf.splitTextToSize(String(e.Sector||""), ancho - 4).slice(0,1)
+    ];
+    textos.forEach(t => { ty += linea; pdf.text(t, centro, ty, {align:"center"}); });
+  });
+
+  pdf.save(`SIGMA_QR_${lista.length}_equipos.pdf`);
 }
 
 document.getElementById("filtro-texto").addEventListener("input", sigmaDebounce(aplicarFiltro, 180));
-document.getElementById("tamano-qr").addEventListener("change", aplicarFiltro);
-document.getElementById("btn-imprimir").addEventListener("click", () => window.print());
+document.getElementById("filtro-sector").addEventListener("change", aplicarFiltro);
+document.getElementById("qr-grid").addEventListener("change", ev => {
+  const c = ev.target;
+  c.checked ? marcados.add(c.value) : marcados.delete(c.value);
+  c.closest(".qr-card").classList.toggle("marcada", c.checked);
+  actualizarContador();
+});
+document.getElementById("btn-todos").addEventListener("click", () => {
+  visibles.forEach(e => marcados.add(e.Codigo_SIGMA));
+  pintarQR(visibles); actualizarContador();
+});
+document.getElementById("btn-ninguno").addEventListener("click", () => {
+  marcados.clear();
+  pintarQR(visibles); actualizarContador();
+});
+document.getElementById("btn-pdf").addEventListener("click", descargarPDF);
 
 async function cargar(){
   try{
     equipos = await sigmaFetchTab("Equipos");
-    pintarQR(equipos);
+    [...new Set(equipos.map(e => e.Sector))].filter(Boolean).sort().forEach(v => {
+      document.getElementById("filtro-sector").add(new Option(v, v));
+    });
+    aplicarFiltro();
   }catch(err){
     document.getElementById("qr-grid").innerHTML =
       `<div class="empty-state">Error al cargar equipos: ${err.message}</div>`;
