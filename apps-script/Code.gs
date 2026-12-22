@@ -36,7 +36,7 @@
 
 // Cambiá este texto cada vez que edites el script — sirve para confirmar
 // desde el navegador (abriendo la URL /exec) qué versión quedó publicada.
-const VERSION_SCRIPT = "2026-10-25-v24-repuestos-huerfanos";
+const VERSION_SCRIPT = "2026-12-22-v25-pestana-campanas";
 
 // Nombre exacto de cada pestaña en el Sheet
 const SHEETS = {
@@ -53,7 +53,7 @@ const SHEETS = {
   OBJETIVOS: "Objetivos",
   PRECIOS: "Precios",
   OBSERVACIONES: "Observaciones",
-  CAMPANIAS: "Campanias",
+  CAMPANIAS: "Campañas",
   CATALOGO_SAP: "Catalogo_SAP",
   SAP_DESCARTADOS: "SAP_Descartados",
   INSPECCIONES: "Inspecciones"
@@ -77,6 +77,7 @@ function doPost(e) {
     if (accion === "login") return ok_(login_(body));
 
     const usuario = autenticar_(body.token);
+    renombrarPestanaCampanias_();
     delete body.token;
     // OJO: nunca se registra el cuerpo completo (trae contraseñas e imágenes).
     Logger.log("doPost — action: " + accion + " | usuario: " + usuario.Usuario + " (" + usuario.Rol + ")");
@@ -590,7 +591,7 @@ const ROLES = {
 
 // Pestañas de datos del sistema (la hoja "Usuarios" NO está en ninguna lista: nadie puede leerla desde la web)
 const PESTANAS_OPERATIVAS = ["Equipos", "Mantenimientos", "Ordenes_de_Trabajo", "Imagenes", "Variables",
-  "Mediciones", "Avances_Orden", "Repuestos", "Reparaciones_Programadas", "Paradas", "Observaciones", "Campanias", "Inspecciones", "Consumos"];
+  "Mediciones", "Avances_Orden", "Repuestos", "Reparaciones_Programadas", "Paradas", "Observaciones", "Campañas", "Inspecciones", "Consumos"];
 const PESTANAS_TODAS = PESTANAS_OPERATIVAS.concat(["Analisis_Sector", "Objetivos", "Gestion_Tareas", "Precios", "Catalogo_SAP", "SAP_Descartados", "Stock_SAP", "Pedido_Manual"]);
 
 const ACCIONES_ESCRITURA = ["crear_equipo", "crear_orden", "actualizar_orden", "crear_mantenimiento",
@@ -1395,7 +1396,7 @@ function resetearClaveAdministrador() {
 /* ============================================================
    CAMPAÑAS — cierre de campaña, archivo en Drive y consulta de años anteriores
    ------------------------------------------------------------
-   Pestaña "Campanias" (se crea sola al usarla por primera vez):
+   Pestaña "Campañas" (se crea sola al usarla por primera vez):
      Campania_Id | Nombre | Fecha_Inicio | Dias_Previstos | Estado | Fecha_Cierre |
      Archivo_Id | Archivo_URL | Cerrada_Por | Observaciones
    Estado: "Activa" (una sola) o "Cerrada". Fechas en texto AAAA-MM-DD.
@@ -1408,7 +1409,7 @@ function resetearClaveAdministrador() {
      3. Registra la campaña como "Cerrada" y crea la nueva como "Activa".
      4. Vacía las pestañas operativas (se conservan los encabezados y el formato).
    NO se tocan: Equipos, Repuestos, Variables, Precios, Reparaciones_Programadas,
-   Usuarios ni Campanias. Las fotos siguen en Drive (solo se vacía su listado).
+   Usuarios ni Campañas. Las fotos siguen en Drive (solo se vacía su listado).
    ============================================================ */
 
 const COLUMNAS_CAMPANIAS = ["Campania_Id", "Nombre", "Fecha_Inicio", "Dias_Previstos", "Estado",
@@ -1424,7 +1425,15 @@ const PESTANAS_COMPARABLES = ["Paradas", "Analisis_Sector", "Objetivos", "Ordene
 const FRASE_CIERRE = "CERRAR CAMPAÑA";
 const CARPETA_CAMPANIAS = "SIGMA - Campañas archivadas";
 
-/** Pestaña "Campanias"; si no existe se crea con las columnas en formato TEXTO
+/** Compatibilidad: la pestaña se llamaba "Campanias". Si todavía tiene el nombre viejo, la renombra a "Campañas". */
+function renombrarPestanaCampanias_() {
+  const ss = SpreadsheetApp.getActiveSpreadsheet();
+  if (ss.getSheetByName(SHEETS.CAMPANIAS)) return;
+  const vieja = ss.getSheetByName("Campanias");
+  if (vieja) vieja.setName(SHEETS.CAMPANIAS);
+}
+
+/** Pestaña "Campañas"; si no existe se crea con las columnas en formato TEXTO
  *  (así Sheets no convierte "2026-05-30" en una fecha con otro formato). */
 function hojaCampanias_() {
   const ss = SpreadsheetApp.getActiveSpreadsheet();
@@ -1480,7 +1489,7 @@ function vistaPreviaCierre_() {
   return {
     detalle: detalle,
     total_filas: detalle.reduce((s, d) => s + d.filas, 0),
-    se_conserva: ["Equipos", "Repuestos", "Variables", "Precios", "Reparaciones_Programadas", "Usuarios", "Campanias"],
+    se_conserva: ["Equipos", "Repuestos", "Variables", "Precios", "Reparaciones_Programadas", "Usuarios", "Campañas"],
     frase_confirmacion: FRASE_CIERRE
   };
 }
@@ -1608,7 +1617,7 @@ function actualizarCampaniaActiva_(usuario, body) {
 }
 
 /** Lee pestañas de una campaña archivada. Solo Administrador y Jefe; solo pestañas permitidas;
- *  el archivo se busca por Campania_Id en la pestaña "Campanias" (nunca por un ID enviado desde el navegador). */
+ *  el archivo se busca por Campania_Id en la pestaña "Campañas" (nunca por un ID enviado desde el navegador). */
 function leerCampania_(usuario, body) {
   if (usuario.Rol !== "admin" && usuario.Rol !== "jefe") {
     throw errorPermiso_("Tu rol no puede consultar campañas anteriores.");
