@@ -318,7 +318,7 @@ function enlaceSeguro(url){ return /^https:\/\/(docs|drive)\.google\.com\//.test
 async function cargarCampanias(){
   const [activa, filas] = await Promise.all([
     sigmaCampaniaActiva(),
-    sigmaFetchTab("Campanias").catch(() => [])
+    sigmaFetchTab("Campañas").catch(() => [])
   ]);
   ACTIVA = activa;
   CERRADAS = filas.filter(f => f.Estado === "Cerrada")

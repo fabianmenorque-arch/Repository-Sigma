@@ -431,12 +431,12 @@ function sigmaFechaAISO(texto){
   return "";
 }
 
-/** Campaña en curso. Sale de la pestaña "Campanias" (fila con Estado = Activa), que se
+/** Campaña en curso. Sale de la pestaña "Campañas" (fila con Estado = Activa), que se
     administra desde la pantalla Campañas. Si esa pestaña todavía no existe (antes del primer
     cierre), se usa la configuración fija de SIGMA_CONFIG, así nada cambia hasta que se use. */
 async function sigmaCampaniaActiva(){
   try{
-    const filas = await sigmaFetchTab("Campanias");
+    const filas = await sigmaFetchTab("Campañas");
     const act = filas.filter(f => f.Estado === "Activa").pop();
     const inicio = act ? sigmaFechaAISO(act.Fecha_Inicio) : "";
     const dias = act ? parseInt(act.Dias_Previstos, 10) : NaN;
