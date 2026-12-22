@@ -56,6 +56,20 @@ const SIGMA_BASE_URL = (function(){
   catch(e){ return ""; }
 })();
 
+// Acceso directo en el celular: manifiesto + ícono para "Agregar a pantalla de inicio".
+(function(){
+  if(!SIGMA_BASE_URL) return;
+  const h = document.head;
+  [["manifest","manifest.webmanifest"],["apple-touch-icon","assets/apple-touch-icon.png"]].forEach(([rel,ruta]) => {
+    if(h.querySelector(`link[rel="${rel}"]`)) return;
+    const l = document.createElement("link"); l.rel = rel; l.href = SIGMA_BASE_URL + ruta; h.appendChild(l);
+  });
+  [["theme-color","#0b0716"],["apple-mobile-web-app-capable","yes"],["apple-mobile-web-app-title","SIGMA"]].forEach(([n,c]) => {
+    if(h.querySelector(`meta[name="${n}"]`)) return;
+    const m = document.createElement("meta"); m.name = n; m.content = c; h.appendChild(m);
+  });
+})();
+
 const SIGMA_SESION_KEY = "sigma_sesion_v1";
 
 function sigmaSesion(){
