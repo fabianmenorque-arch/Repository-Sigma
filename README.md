@@ -149,7 +149,7 @@ del `<script>` de `analisis.html` (`METRICAS`, `procesarHoja1`,
 El script usa `LockService` para que dos escrituras simultáneas (dos
 operarios cargando al mismo tiempo) no se pisen entre sí.
 
-### Cierre de campaña (`campanias.html`)
+### Cierre de campaña (`campanas.html`)
 
 Solo el **admin** puede cerrar; **admin y jefe** pueden ver el historial y comparar.
 
@@ -218,7 +218,7 @@ Cantidad a pedir (misma lógica que la planilla): `instalados × (1 + cambios pr
 
 ### Consumo de repuestos por orden de trabajo
 - Al pasar una OT a **Completada** se abre una ventana con los repuestos instalados en ese equipo; se carga la cantidad usada de cada uno (y se pueden agregar otros). Después se corrige desde el enlace «Repuestos usados» de la orden.
-- Se guarda en la pestaña **Consumos** (se crea sola): `Id | Nro_Orden | Codigo_Equipo | Codigo_SAP | Designacion | Nombre | Cantidad | Fecha | Campania | Origen | Registrado_Por`. **No se vacía al cerrar la campaña**: el historial completo permite medir el intervalo de reemplazo.
+- Se guarda en la pestaña **Consumos** (se crea sola): `Id | Nro_Orden | Codigo_Equipo | Codigo_SAP | Designacion | Nombre | Cantidad | Fecha | Campaña | Origen | Registrado_Por`. **No se vacía al cerrar la campaña**: el historial completo permite medir el intervalo de reemplazo.
 - Repuestos → pestaña **Consumo**: unidades, cambios, equipos y «cada cuánto se cambia» por repuesto, y el equipo que más consumió (desplegable por equipo). Filtro por campaña; el intervalo usa siempre todo el historial. Exporta a Excel.
 - **Histórico**: en esa pestaña se baja una planilla con las OT completadas y los repuestos de cada equipo, se completa «Cantidad» y se sube. Cargar de nuevo una OT reemplaza sus consumos.
 - Acciones nuevas: `guardar_consumos_orden` (admin, jefe, técnico) e `importar_consumos` (admin, jefe). Code.gs v23.

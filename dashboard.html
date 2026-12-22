@@ -600,14 +600,14 @@ setInterval(async () => {
    llegan los datos, se reemplaza por la campaña "Activa" de la pestaña Campañas
    (la que administra el Administrador desde la pantalla Campañas). */
 let ZAFRA_INICIO, ZAFRA_DIAS, ZAFRA_FIN_ESTIMADA, ZAFRA_NOMBRE;
-function aplicarCampania(c){
+function aplicarCampana(c){
   ZAFRA_INICIO = new Date(c.inicio + "T00:00:00");
   ZAFRA_DIAS = c.dias;
   ZAFRA_NOMBRE = c.nombre;
   ZAFRA_FIN_ESTIMADA = new Date(ZAFRA_INICIO);
   ZAFRA_FIN_ESTIMADA.setDate(ZAFRA_FIN_ESTIMADA.getDate() + ZAFRA_DIAS - 1);
 }
-aplicarCampania({nombre: "Zafra " + SIGMA_CONFIG.ZAFRA_INICIO.slice(0,4), inicio: SIGMA_CONFIG.ZAFRA_INICIO, dias: SIGMA_CONFIG.ZAFRA_DIAS_TOTALES});
+aplicarCampana({nombre: "Zafra " + SIGMA_CONFIG.ZAFRA_INICIO.slice(0,4), inicio: SIGMA_CONFIG.ZAFRA_INICIO, dias: SIGMA_CONFIG.ZAFRA_DIAS_TOTALES});
 
 let paradasTodas = [];
 let objetivosTodos = [];
@@ -745,7 +745,7 @@ function finMesConGracia(mesStr){
   return new Date(Date.UTC(y, m, 1, 9, 0, 0));
 }
 
-function actualizarCampania(){
+function actualizarCampana(){
   const hoy = new Date();
 
   const diasTranscurridos = Math.min(ZAFRA_DIAS, Math.max(0, Math.floor((hoy - ZAFRA_INICIO)/86400000) + 1));
@@ -757,13 +757,13 @@ function actualizarCampania(){
     `${ZAFRA_NOMBRE} · Inicio: ${ZAFRA_INICIO.toLocaleDateString("es-AR")} · Fin estimado (${ZAFRA_DIAS} días corridos): ${ZAFRA_FIN_ESTIMADA.toLocaleDateString("es-AR")}`;
 
   const finPeriodo = hoy < ZAFRA_FIN_ESTIMADA ? hoy : ZAFRA_FIN_ESTIMADA;
-  const horasCampania = Math.max(1, (finPeriodo - ZAFRA_INICIO)/36e5);
+  const horasCampana = Math.max(1, (finPeriodo - ZAFRA_INICIO)/36e5);
 
   const paradasMec = paradasTodas.filter(r => r.fecha && r.fecha >= ZAFRA_INICIO && r.fecha <= finPeriodo && pasaFiltroMecanico(r.causa));
   const horasParoMec = paradasMec.reduce((s,r)=>s+r.duracionMin,0)/60;
-  const eficienciaMec = Math.max(0, 100*(1 - horasParoMec/horasCampania));
+  const eficienciaMec = Math.max(0, 100*(1 - horasParoMec/horasCampana));
   document.getElementById("kpi-eficiencia-mecanica").textContent = eficienciaMec.toFixed(1) + "%";
-  document.getElementById("kpi-eficiencia-sub").textContent = `${paradasMec.length} parada(s) · ${fmtHoras(horasParoMec)} h de parada en ${fmtHoras(horasCampania)} h`;
+  document.getElementById("kpi-eficiencia-sub").textContent = `${paradasMec.length} parada(s) · ${fmtHoras(horasParoMec)} h de parada en ${fmtHoras(horasCampana)} h`;
 
   // Contexto: eficiencia del mes seleccionado
   const mesSel = document.getElementById("mes-analisis").value;
@@ -780,7 +780,7 @@ function actualizarCampania(){
   }
 
   const nParadasMec = paradasMec.length;
-  const mtbfHoras = nParadasMec ? (horasCampania-horasParoMec)/nParadasMec : horasCampania;
+  const mtbfHoras = nParadasMec ? (horasCampana-horasParoMec)/nParadasMec : horasCampana;
   document.getElementById("kpi-mtbf-mec").textContent = fmtDiasHoras(mtbfHoras);
 
   if(nParadasMec){
@@ -794,7 +794,7 @@ function actualizarCampania(){
     document.getElementById("kpi-record").textContent = fmtDiasHoras(Math.max(0,horasDesde));
     document.getElementById("kpi-record-sub").textContent = `Última: ${ultima.causa} — ${finUltima.toLocaleDateString("es-AR")}`;
   } else {
-    document.getElementById("kpi-record").textContent = fmtDiasHoras(horasCampania);
+    document.getElementById("kpi-record").textContent = fmtDiasHoras(horasCampana);
     document.getElementById("kpi-record-sub").textContent = "Sin paradas mecánicas registradas en la campaña";
   }
 }
@@ -1205,24 +1205,24 @@ document.querySelectorAll("#areaMecanicaToggle button").forEach(btn=>{
     document.querySelectorAll("#areaMecanicaToggle button").forEach(b=>b.classList.remove("active"));
     btn.classList.add("active");
     areaMecanicaFiltro = btn.dataset.area;
-    actualizarCampania();
+    actualizarCampana();
     actualizarMes();
   });
 });
 
-document.getElementById("mes-analisis").addEventListener("change", ()=>{ actualizarCampania(); actualizarMes(); });
+document.getElementById("mes-analisis").addEventListener("change", ()=>{ actualizarCampana(); actualizarMes(); });
 
 async function cargarSigmaAnalisis(){
   poblarSelectorMes();
   try{
     // Todo se pide junto (una sola llamada al servidor): la campaña activa y los datos.
-    const [campania, paradasRaw, objetivosRaw, analisisRaw] = await Promise.all([
-      sigmaCampaniaActiva(),
+    const [campana, paradasRaw, objetivosRaw, analisisRaw] = await Promise.all([
+      sigmaCampanaActiva(),
       sigmaFetchTab("Paradas").catch(()=>[]),
       sigmaFetchTab("Objetivos").catch(()=>[]),
       sigmaFetchTab("Analisis_Sector").catch(()=>[])
     ]);
-    aplicarCampania(campania);
+    aplicarCampana(campana);
     if(ordenesTodas.length){ kpisPorEquipo = calcularKPIsEquipos(); pintarTablaKPIs(kpisPorEquipo); }   // ahora con el horizonte de la campaña activa
     poblarSelectorMes();
     paradasTodas = paradasRaw.map(r => ({
@@ -1245,7 +1245,7 @@ async function cargarSigmaAnalisis(){
     objetivosTodos = objetivosRaw;
     analisisTodos = analisisRaw;
 
-    actualizarCampania();
+    actualizarCampana();
     actualizarProduccionHoy();
     actualizarMes();
   }catch(err){

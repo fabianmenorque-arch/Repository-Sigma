@@ -36,7 +36,7 @@
 
 // Cambiá este texto cada vez que edites el script — sirve para confirmar
 // desde el navegador (abriendo la URL /exec) qué versión quedó publicada.
-const VERSION_SCRIPT = "2026-12-22-v25-pestana-campanas";
+const VERSION_SCRIPT = "2026-12-22-v25-ortografia-campana";
 
 // Nombre exacto de cada pestaña en el Sheet
 const SHEETS = {
@@ -53,7 +53,7 @@ const SHEETS = {
   OBJETIVOS: "Objetivos",
   PRECIOS: "Precios",
   OBSERVACIONES: "Observaciones",
-  CAMPANIAS: "Campañas",
+  CAMPANAS: "Campañas",
   CATALOGO_SAP: "Catalogo_SAP",
   SAP_DESCARTADOS: "SAP_Descartados",
   INSPECCIONES: "Inspecciones"
@@ -77,7 +77,7 @@ function doPost(e) {
     if (accion === "login") return ok_(login_(body));
 
     const usuario = autenticar_(body.token);
-    renombrarPestanaCampanias_();
+    renombrarPestanaCampanas_();
     delete body.token;
     // OJO: nunca se registra el cuerpo completo (trae contraseñas e imágenes).
     Logger.log("doPost — action: " + accion + " | usuario: " + usuario.Usuario + " (" + usuario.Rol + ")");
@@ -85,7 +85,7 @@ function doPost(e) {
     // Lecturas: sin lock, filtradas por rol.
     if (accion === "leer") return ok_(leerTablas_(usuario, body));
     // Lectura de una campaña ya archivada (para comparar años): solo Administrador y Jefe.
-    if (accion === "leer_campania") return ok_(leerCampania_(usuario, body));
+    if (accion === "leer_campana") return ok_(leerCampana_(usuario, body));
 
     // Escrituras y administración de usuarios: una a la vez (dos operarios simultáneos).
     return withLock_(() => ok_(despachar_(usuario, accion, body)));
@@ -125,12 +125,12 @@ function despachar_(usuario, accion, body) {
     case "vista_previa_cierre":
       exigirAdmin_(usuario, "Solo un Administrador puede cerrar una campaña.");
       return vistaPreviaCierre_();
-    case "cerrar_campania":
+    case "cerrar_campana":
       exigirAdmin_(usuario, "Solo un Administrador puede cerrar una campaña.");
-      return cerrarCampania_(usuario, body);
-    case "actualizar_campania_activa":
+      return cerrarCampana_(usuario, body);
+    case "actualizar_campana_activa":
       exigirAdmin_(usuario, "Solo un Administrador puede modificar la campaña activa.");
-      return actualizarCampaniaActiva_(usuario, body);
+      return actualizarCampanaActiva_(usuario, body);
   }
 
   if (ACCIONES_ESCRITURA.indexOf(accion) === -1) throw new Error("Acción desconocida: " + accion);
@@ -610,13 +610,13 @@ const PERMISOS = {
   admin: {
     leer: PESTANAS_TODAS,
     escribir: ACCIONES_ESCRITURA,
-    paginas: PAGINAS_BASE.concat(["analisis", "alta", "gestion", "usuarios", "campanias"]),
+    paginas: PAGINAS_BASE.concat(["analisis", "alta", "gestion", "usuarios", "campanas"]),
     inicio: "dashboard.html"
   },
   jefe: {
     leer: PESTANAS_TODAS,
     escribir: ACCIONES_ESCRITURA,
-    paginas: PAGINAS_BASE.concat(["analisis", "alta", "gestion", "campanias"]),
+    paginas: PAGINAS_BASE.concat(["analisis", "alta", "gestion", "campanas"]),
     inicio: "dashboard.html"
   },
   tecnico: {
@@ -1397,7 +1397,7 @@ function resetearClaveAdministrador() {
    CAMPAÑAS — cierre de campaña, archivo en Drive y consulta de años anteriores
    ------------------------------------------------------------
    Pestaña "Campañas" (se crea sola al usarla por primera vez):
-     Campania_Id | Nombre | Fecha_Inicio | Dias_Previstos | Estado | Fecha_Cierre |
+     Campaña_Id | Nombre | Fecha_Inicio | Dias_Previstos | Estado | Fecha_Cierre |
      Archivo_Id | Archivo_URL | Cerrada_Por | Observaciones
    Estado: "Activa" (una sola) o "Cerrada". Fechas en texto AAAA-MM-DD.
 
@@ -1412,7 +1412,7 @@ function resetearClaveAdministrador() {
    Usuarios ni Campañas. Las fotos siguen en Drive (solo se vacía su listado).
    ============================================================ */
 
-const COLUMNAS_CAMPANIAS = ["Campania_Id", "Nombre", "Fecha_Inicio", "Dias_Previstos", "Estado",
+const COLUMNAS_CAMPANAS = ["Campaña_Id", "Nombre", "Fecha_Inicio", "Dias_Previstos", "Estado",
   "Fecha_Cierre", "Archivo_Id", "Archivo_URL", "Cerrada_Por", "Observaciones"];
 
 // Pestañas que se archivan y se vacían al cerrar la campaña.
@@ -1423,33 +1423,43 @@ const PESTANAS_CIERRE = ["Ordenes_de_Trabajo", "Mantenimientos", "Mediciones", "
 const PESTANAS_COMPARABLES = ["Paradas", "Analisis_Sector", "Objetivos", "Ordenes_de_Trabajo", "Mantenimientos"];
 
 const FRASE_CIERRE = "CERRAR CAMPAÑA";
-const CARPETA_CAMPANIAS = "SIGMA - Campañas archivadas";
+const CARPETA_CAMPANAS = "SIGMA - Campañas archivadas";
 
-/** Compatibilidad: la pestaña se llamaba "Campanias". Si todavía tiene el nombre viejo, la renombra a "Campañas". */
-function renombrarPestanaCampanias_() {
+/** Compatibilidad con la versión anterior: renombra la pestaña "Campanias" a "Campañas" y corrige
+ *  los encabezados "Campania_Id" / "Campania" (pestañas Campañas y Consumos). Es idempotente. */
+function renombrarPestanaCampanas_() {
   const ss = SpreadsheetApp.getActiveSpreadsheet();
-  if (ss.getSheetByName(SHEETS.CAMPANIAS)) return;
-  const vieja = ss.getSheetByName("Campanias");
-  if (vieja) vieja.setName(SHEETS.CAMPANIAS);
+  if (!ss.getSheetByName(SHEETS.CAMPANAS)) {
+    const vieja = ss.getSheetByName("Campanias");
+    if (vieja) vieja.setName(SHEETS.CAMPANAS);
+  }
+  [[SHEETS.CAMPANAS, "Campania_Id", "Campaña_Id"], ["Consumos", "Campania", "Campaña"]].forEach(([hoja, viejo, nuevo]) => {
+    const s = ss.getSheetByName(hoja);
+    if (!s || s.getLastColumn() < 1) return;
+    const enc = s.getRange(1, 1, 1, s.getLastColumn());
+    const v = enc.getValues()[0];
+    const i = v.indexOf(viejo);
+    if (i !== -1 && v.indexOf(nuevo) === -1) s.getRange(1, i + 1).setValue(nuevo);
+  });
 }
 
 /** Pestaña "Campañas"; si no existe se crea con las columnas en formato TEXTO
  *  (así Sheets no convierte "2026-05-30" en una fecha con otro formato). */
-function hojaCampanias_() {
+function hojaCampanas_() {
   const ss = SpreadsheetApp.getActiveSpreadsheet();
-  let s = ss.getSheetByName(SHEETS.CAMPANIAS);
+  let s = ss.getSheetByName(SHEETS.CAMPANAS);
   if (!s) {
-    s = ss.insertSheet(SHEETS.CAMPANIAS);
-    s.getRange(1, 1, s.getMaxRows(), COLUMNAS_CAMPANIAS.length).setNumberFormat("@");
-    s.appendRow(COLUMNAS_CAMPANIAS);
+    s = ss.insertSheet(SHEETS.CAMPANAS);
+    s.getRange(1, 1, s.getMaxRows(), COLUMNAS_CAMPANAS.length).setNumberFormat("@");
+    s.appendRow(COLUMNAS_CAMPANAS);
     s.setFrozenRows(1);
   }
   return s;
 }
 
-function campaniasDeHoja_() {
+function campanasDeHoja_() {
   const ss = SpreadsheetApp.getActiveSpreadsheet();
-  return ss.getSheetByName(SHEETS.CAMPANIAS) ? filasDeHoja_(SHEETS.CAMPANIAS) : [];
+  return ss.getSheetByName(SHEETS.CAMPANAS) ? filasDeHoja_(SHEETS.CAMPANAS) : [];
 }
 
 function fechaISO_(valor, etiqueta) {
@@ -1494,9 +1504,9 @@ function vistaPreviaCierre_() {
   };
 }
 
-function carpetaCampaniasSigma_() {
-  const carpetas = DriveApp.getFoldersByName(CARPETA_CAMPANIAS);
-  return carpetas.hasNext() ? carpetas.next() : DriveApp.createFolder(CARPETA_CAMPANIAS);
+function carpetaCampanasSigma_() {
+  const carpetas = DriveApp.getFoldersByName(CARPETA_CAMPANAS);
+  return carpetas.hasNext() ? carpetas.next() : DriveApp.createFolder(CARPETA_CAMPANAS);
 }
 
 /** Vacía una pestaña conservando encabezados, formato y validaciones. Devuelve las filas borradas. */
@@ -1507,7 +1517,7 @@ function vaciarPestana_(sheet) {
   return n;
 }
 
-function cerrarCampania_(usuario, body) {
+function cerrarCampana_(usuario, body) {
   sanitizarCuerpo_(body);
   if (String(body.Confirmacion || "").trim() !== FRASE_CIERRE) {
     throw new Error("Falta la confirmación escrita. Escribí exactamente: " + FRASE_CIERRE);
@@ -1531,7 +1541,7 @@ function cerrarCampania_(usuario, body) {
 
   // --- 1) Copia completa en Drive ---
   const nombreArchivo = "SIGMA — " + nombre + " (cerrada el " + cierre + ")";
-  const copia = DriveApp.getFileById(ss.getId()).makeCopy(nombreArchivo, carpetaCampaniasSigma_());
+  const copia = DriveApp.getFileById(ss.getId()).makeCopy(nombreArchivo, carpetaCampanasSigma_());
   let copiaSs;
   try {
     copiaSs = SpreadsheetApp.openById(copia.getId());
@@ -1557,7 +1567,7 @@ function cerrarCampania_(usuario, body) {
   }
 
   // --- 3) Registrar la campaña cerrada y crear la nueva activa ---
-  const hojaC = hojaCampanias_();
+  const hojaC = hojaCampanas_();
   const cerrada = {
     Nombre: nombre, Fecha_Inicio: inicio, Dias_Previstos: String(dias), Estado: "Cerrada", Fecha_Cierre: cierre,
     Archivo_Id: copia.getId(), Archivo_URL: copia.getUrl(), Cerrada_Por: autor,
@@ -1565,13 +1575,13 @@ function cerrarCampania_(usuario, body) {
   };
   const filaActiva = buscarFila_(hojaC, "Estado", "Activa");
   if (filaActiva === -1) {
-    cerrada.Campania_Id = "CAMP-" + new Date().getTime();
+    cerrada.Campaña_Id = "CAMP-" + new Date().getTime();
     agregarFilaPorEncabezados_(hojaC, cerrada);
   } else {
     actualizarFila_(hojaC, filaActiva, cerrada);
   }
   const nueva = {
-    Campania_Id: "CAMP-" + (new Date().getTime() + 1), Nombre: nuevoNombre, Fecha_Inicio: nuevoInicio,
+    Campaña_Id: "CAMP-" + (new Date().getTime() + 1), Nombre: nuevoNombre, Fecha_Inicio: nuevoInicio,
     Dias_Previstos: String(nuevosDias), Estado: "Activa", Fecha_Cierre: "", Archivo_Id: "", Archivo_URL: "",
     Cerrada_Por: "", Observaciones: ""
   };
@@ -1586,44 +1596,44 @@ function cerrarCampania_(usuario, body) {
     catch (e) { errores.push(n + ": " + e.message); }
   });
   SpreadsheetApp.flush();
-  Logger.log("cerrarCampania_ — " + nombre + " cerrada por " + autor + " | archivo: " + copia.getUrl() +
+  Logger.log("cerrarCampana_ — " + nombre + " cerrada por " + autor + " | archivo: " + copia.getUrl() +
     " | vaciadas: " + JSON.stringify(vaciadas) + " | errores: " + JSON.stringify(errores));
 
   return {
-    accion: "cerrar_campania", archivo_url: copia.getUrl(), archivo_nombre: nombreArchivo,
-    carpeta: CARPETA_CAMPANIAS, vaciadas: vaciadas, errores: errores,
-    campania_nueva: {Nombre: nuevoNombre, Fecha_Inicio: nuevoInicio, Dias_Previstos: nuevosDias}
+    accion: "cerrar_campana", archivo_url: copia.getUrl(), archivo_nombre: nombreArchivo,
+    carpeta: CARPETA_CAMPANAS, vaciadas: vaciadas, errores: errores,
+    campana_nueva: {Nombre: nuevoNombre, Fecha_Inicio: nuevoInicio, Dias_Previstos: nuevosDias}
   };
 }
 
 /** Cambia nombre, inicio y duración de la campaña activa (la crea si todavía no existe). */
-function actualizarCampaniaActiva_(usuario, body) {
+function actualizarCampanaActiva_(usuario, body) {
   sanitizarCuerpo_(body);
   const datos = {
     Nombre: textoRequerido_(body.Nombre, "el nombre de la campaña"),
     Fecha_Inicio: fechaISO_(body.Fecha_Inicio, "el inicio de la campaña"),
     Dias_Previstos: String(diasPrevistos_(body.Dias_Previstos))
   };
-  const hojaC = hojaCampanias_();
+  const hojaC = hojaCampanas_();
   const fila = buscarFila_(hojaC, "Estado", "Activa");
   if (fila === -1) {
-    datos.Campania_Id = "CAMP-" + new Date().getTime();
+    datos.Campaña_Id = "CAMP-" + new Date().getTime();
     datos.Estado = "Activa";
     agregarFilaPorEncabezados_(hojaC, datos);
   } else {
     actualizarFila_(hojaC, fila, datos);
   }
-  return {accion: "actualizar_campania_activa", creada: fila === -1};
+  return {accion: "actualizar_campana_activa", creada: fila === -1};
 }
 
 /** Lee pestañas de una campaña archivada. Solo Administrador y Jefe; solo pestañas permitidas;
- *  el archivo se busca por Campania_Id en la pestaña "Campañas" (nunca por un ID enviado desde el navegador). */
-function leerCampania_(usuario, body) {
+ *  el archivo se busca por Campaña_Id en la pestaña "Campañas" (nunca por un ID enviado desde el navegador). */
+function leerCampana_(usuario, body) {
   if (usuario.Rol !== "admin" && usuario.Rol !== "jefe") {
     throw errorPermiso_("Tu rol no puede consultar campañas anteriores.");
   }
-  const id = String(body.Campania_Id || "").trim();
-  const fila = campaniasDeHoja_().filter(c => c.Campania_Id === id && c.Estado === "Cerrada")[0];
+  const id = String(body.Campaña_Id || "").trim();
+  const fila = campanasDeHoja_().filter(c => c.Campaña_Id === id && c.Estado === "Cerrada")[0];
   if (!fila || !fila.Archivo_Id) throw new Error("No se encontró esa campaña archivada.");
 
   let ss;
@@ -2052,7 +2062,7 @@ function eliminarPedidoManual_(body) {
    ------------------------------------------------------------
    Pestaña "Consumos" (se crea sola): una fila por repuesto usado en una OT.
      Id | Nro_Orden | Codigo_Equipo | Codigo_SAP | Designacion | Nombre | Cantidad |
-     Fecha | Campania | Origen | Registrado_Por
+     Fecha | Campaña | Origen | Registrado_Por
    Origen: "OT" (cargado al cerrar la orden) o "Historico" (carga por planilla).
    Esta pestaña NO se vacía al cerrar la campaña: el intervalo de reemplazo y la
    comparación entre campañas necesitan el historial completo.
@@ -2060,7 +2070,7 @@ function eliminarPedidoManual_(body) {
    ============================================================ */
 
 const COLUMNAS_CONSUMOS = ["Id", "Nro_Orden", "Codigo_Equipo", "Codigo_SAP", "Designacion", "Nombre", "Cantidad",
-  "Fecha", "Campania", "Origen", "Registrado_Por"];
+  "Fecha", "Campaña", "Origen", "Registrado_Por"];
 const MAX_CONSUMOS = 2000;
 
 function hojaConsumos_() {
@@ -2086,9 +2096,9 @@ function diaDe_(v) {
   return d.getFullYear() + "-" + p(d.getMonth() + 1) + "-" + p(d.getDate());
 }
 
-function campaniaActivaNombre_() {
-  const a = campaniasDeHoja_().filter(c => c.Estado === "Activa")[0];
-  return a ? (a.Nombre || a.Campania_Id || "") : "";
+function campanaActivaNombre_() {
+  const a = campanasDeHoja_().filter(c => c.Estado === "Activa")[0];
+  return a ? (a.Nombre || a.Campaña_Id || "") : "";
 }
 
 function validarItemConsumo_(it) {
@@ -2143,11 +2153,11 @@ function guardarConsumosOrden_(body) {
   if (items.length > 200) throw new Error("Demasiados repuestos en una sola orden.");
   const validos = items.map(validarItemConsumo_).filter(x => x);
   const fecha = diaDe_(orden.Fecha_Cierre_Real) || diaDe_(orden.Fecha_Inicio) || diaDe_(new Date().toISOString());
-  const camp = campaniaActivaNombre_(), base = new Date().getTime();
+  const camp = campanaActivaNombre_(), base = new Date().getTime();
   const sheet = hojaConsumos_();
   borrarConsumosDeOrdenes_(sheet, new Set([nro]));
   agregarConsumos_(sheet, validos.map((d, i) => Object.assign({
-    Id: "CO-" + base + "-" + i, Nro_Orden: nro, Codigo_Equipo: orden.Codigo_Equipo, Fecha: fecha, Campania: camp,
+    Id: "CO-" + base + "-" + i, Nro_Orden: nro, Codigo_Equipo: orden.Codigo_Equipo, Fecha: fecha, Campana: camp,
     Origen: "OT", Registrado_Por: body.Registrado_Por || ""
   }, d)));
   return {accion: "guardar_consumos_orden", Nro_Orden: nro, guardados: validos.length};
@@ -2163,7 +2173,7 @@ function importarConsumos_(body) {
   const filas = Array.isArray(body.Filas) ? body.Filas : [];
   if (!filas.length) throw new Error("La planilla no tiene filas con cantidad.");
   if (filas.length > MAX_CONSUMOS) throw new Error("Máximo " + MAX_CONSUMOS + " filas por carga.");
-  const ordenes = {}, camp = campaniaActivaNombre_(), base = new Date().getTime();
+  const ordenes = {}, camp = campanaActivaNombre_(), base = new Date().getTime();
   const limpias = [], errores = [];
   filas.forEach((f, i) => {
     try {
@@ -2199,7 +2209,7 @@ function importarConsumos_(body) {
       if (existentes.has(k)) { omitidas++; return; }
       existentes.add(k);
     }
-    aAgregar.push(Object.assign({Id: "CO-" + base + "-h" + i, Campania: camp, Origen: "Historico", Registrado_Por: body.Registrado_Por || ""}, f));
+    aAgregar.push(Object.assign({Id: "CO-" + base + "-h" + i, Campana: camp, Origen: "Historico", Registrado_Por: body.Registrado_Por || ""}, f));
   });
   agregarConsumos_(sheet, aAgregar);
   return {accion: "importar_consumos", cargadas: aAgregar.length, repetidas_omitidas: omitidas};

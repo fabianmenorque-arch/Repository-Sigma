@@ -223,7 +223,7 @@ function promedio(arr){ return arr.length ? arr.reduce((s,x) => s + x, 0) / arr.
 
 /** Resume una campaña. c = {nombre, inicio:"AAAA-MM-DD", dias, cierre:"AAAA-MM-DD"|"", activa:bool}
     datos = {Paradas, Analisis_Sector, Ordenes_de_Trabajo} (filas tal como las entrega el servidor). */
-function resumirCampania(c, datos, ahora){
+function resumirCampana(c, datos, ahora){
   const ini = new Date(c.inicio + "T00:00:00");
   const finPrev = new Date(ini); finPrev.setDate(finPrev.getDate() + c.dias - 1);        // igual que el dashboard
   let fin;
@@ -294,11 +294,11 @@ function variacionPct(a, b){
 </script>
 
 <script>
-document.getElementById("nav-slot").innerHTML = sigmaRenderNav("campanias");
+document.getElementById("nav-slot").innerHTML = sigmaRenderNav("campanas");
 
 const ES_ADMIN = sigmaRol() === "admin";
 const $ = id => document.getElementById(id);
-let ACTIVA = null;            // campaña en curso (de sigmaCampaniaActiva)
+let ACTIVA = null;            // campaña en curso (de sigmaCampanaActiva)
 let CERRADAS = [];            // campañas archivadas, más reciente primero
 const cacheDatos = {};        // datos de campañas archivadas ya leídos
 let graficos = {};
@@ -315,14 +315,14 @@ function mostrarError(id, msg){ const el = $(id); el.textContent = msg || ""; el
 function enlaceSeguro(url){ return /^https:\/\/(docs|drive)\.google\.com\//.test(url || "") ? url : ""; }
 
 /* ---------------- Carga de campañas ---------------- */
-async function cargarCampanias(){
+async function cargarCampanas(){
   const [activa, filas] = await Promise.all([
-    sigmaCampaniaActiva(),
+    sigmaCampanaActiva(),
     sigmaFetchTab("Campañas").catch(() => [])
   ]);
   ACTIVA = activa;
   CERRADAS = filas.filter(f => f.Estado === "Cerrada")
-    .map(f => ({id: f.Campania_Id, nombre: f.Nombre, inicio: sigmaFechaAISO(f.Fecha_Inicio), dias: parseInt(f.Dias_Previstos, 10) || 130,
+    .map(f => ({id: f.Campaña_Id, nombre: f.Nombre, inicio: sigmaFechaAISO(f.Fecha_Inicio), dias: parseInt(f.Dias_Previstos, 10) || 130,
                 cierre: sigmaFechaAISO(f.Fecha_Cierre), por: f.Cerrada_Por, url: f.Archivo_URL, obs: f.Observaciones, activa: false}))
     .sort((a, b) => b.inicio.localeCompare(a.inicio));
   pintarActiva(); pintarHistorial(); pintarSelectorComparacion();
@@ -365,9 +365,9 @@ $("btn-guardar-activa").addEventListener("click", async () => {
   mostrarError("error-editar", "");
   const btn = $("btn-guardar-activa"); btn.disabled = true;
   try{
-    await sigmaApi("actualizar_campania_activa", {Nombre: $("ed-nombre").value, Fecha_Inicio: $("ed-inicio").value, Dias_Previstos: $("ed-dias").value});
+    await sigmaApi("actualizar_campana_activa", {Nombre: $("ed-nombre").value, Fecha_Inicio: $("ed-inicio").value, Dias_Previstos: $("ed-dias").value});
     sigmaToast("Campaña guardada.");
-    await cargarCampanias();
+    await cargarCampanas();
   }catch(e){ mostrarError("error-editar", e.message); }
   finally{ btn.disabled = false; }
 });
@@ -406,7 +406,7 @@ $("btn-cerrar").addEventListener("click", async () => {
   const btn = $("btn-cerrar"); btn.disabled = true;
   $("estado-cierre").innerHTML = `<span class="dot live"></span>Archivando en Drive y verificando… no cierres esta ventana.`;
   try{
-    const r = await sigmaApi("cerrar_campania", {
+    const r = await sigmaApi("cerrar_campana", {
       Nombre: $("ci-nombre").value, Fecha_Inicio: $("ci-inicio").value, Dias_Previstos: $("ci-dias").value,
       Fecha_Cierre: $("ci-cierre").value, Observaciones: $("ci-obs").value,
       Nuevo_Nombre: $("cn-nombre").value, Nuevo_Inicio: $("cn-inicio").value, Nuevos_Dias: $("cn-dias").value,
@@ -420,15 +420,15 @@ $("btn-cerrar").addEventListener("click", async () => {
         <strong>Campaña cerrada.</strong> Se archivaron y vaciaron ${total.toLocaleString("es-AR")} filas.<br>
         Archivo: ${url ? `<a href="${sigmaEsc(url)}" target="_blank" rel="noopener">${sigmaEsc(r.archivo_nombre)}</a>` : sigmaEsc(r.archivo_nombre)}
         (carpeta «${sigmaEsc(r.carpeta)}» en tu Drive).<br>
-        Campaña en curso: <strong>${sigmaEsc(r.campania_nueva.Nombre)}</strong>, desde el ${fmtFechaISO(r.campania_nueva.Fecha_Inicio)}.
+        Campaña en curso: <strong>${sigmaEsc(r.campana_nueva.Nombre)}</strong>, desde el ${fmtFechaISO(r.campana_nueva.Fecha_Inicio)}.
         ${(r.errores || []).length ? `<br><strong>Atención:</strong> no se pudieron vaciar: ${sigmaEsc(r.errores.join("; "))}. Revisalas a mano en el Sheet.` : ""}
       </div>`;
     $("estado-cierre").textContent = "";
-    await cargarCampanias();
+    await cargarCampanas();
   }catch(e){
     $("estado-cierre").textContent = "";
     mostrarError("error-cierre", e.message + " — Antes de reintentar, mirá «Campañas archivadas»: si la campaña ya figura ahí, el cierre se completó.");
-    await cargarCampanias().catch(() => {});
+    await cargarCampanas().catch(() => {});
     validarFrase();
   }
 });
@@ -461,7 +461,7 @@ async function datosDe(c){
     return {datos: {Paradas: p, Analisis_Sector: a, Ordenes_de_Trabajo: o}, avisos: []};
   }
   if(cacheDatos[c.id]) return cacheDatos[c.id];
-  const r = await sigmaApi("leer_campania", {Campania_Id: c.id, tablas: ["Paradas", "Analisis_Sector", "Ordenes_de_Trabajo"]});
+  const r = await sigmaApi("leer_campana", {Campaña_Id: c.id, tablas: ["Paradas", "Analisis_Sector", "Ordenes_de_Trabajo"]});
   const avisos = [], datos = {};
   ["Paradas", "Analisis_Sector", "Ordenes_de_Trabajo"].forEach(n => {
     if(r[n] && r[n].ok) datos[n] = r[n].filas;
@@ -480,7 +480,7 @@ $("btn-comparar").addEventListener("click", async () => {
   try{
     const cargadas = await Promise.all(elegidas.map(datosDe));
     const ahora = new Date();
-    const res = elegidas.map((c, i) => resumirCampania(c, cargadas[i].datos, ahora));
+    const res = elegidas.map((c, i) => resumirCampana(c, cargadas[i].datos, ahora));
     const avisos = cargadas.flatMap(x => x.avisos);
     pintarComparacion(res);
     $("nota-comp").textContent = avisos.length ? "Atención: " + avisos.join(" · ") : "";
@@ -580,7 +580,7 @@ function pintarComparacion(res){
 }
 function horasDe(r, etiqueta){ const s = r.sectores.find(x => x.etiqueta === etiqueta); return s ? s.horas : 0; }
 
-cargarCampanias().catch(e => sigmaToast("No se pudieron cargar las campañas: " + e.message));
+cargarCampanas().catch(e => sigmaToast("No se pudieron cargar las campañas: " + e.message));
 </script>
 </body>
 </html>

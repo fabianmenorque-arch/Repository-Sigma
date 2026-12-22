@@ -434,14 +434,14 @@ function sigmaFechaAISO(texto){
 /** Campaña en curso. Sale de la pestaña "Campañas" (fila con Estado = Activa), que se
     administra desde la pantalla Campañas. Si esa pestaña todavía no existe (antes del primer
     cierre), se usa la configuración fija de SIGMA_CONFIG, así nada cambia hasta que se use. */
-async function sigmaCampaniaActiva(){
+async function sigmaCampanaActiva(){
   try{
     const filas = await sigmaFetchTab("Campañas");
     const act = filas.filter(f => f.Estado === "Activa").pop();
     const inicio = act ? sigmaFechaAISO(act.Fecha_Inicio) : "";
     const dias = act ? parseInt(act.Dias_Previstos, 10) : NaN;
     if(act && inicio && dias > 0){
-      return {nombre: act.Nombre || "Campaña", inicio, dias, id: act.Campania_Id || "", desdeHoja: true};
+      return {nombre: act.Nombre || "Campaña", inicio, dias, id: act.Campaña_Id || "", desdeHoja: true};
     }
   }catch(e){ /* pestaña inexistente o sin permiso: se usa la configuración fija */ }
   return {nombre: "Zafra " + SIGMA_CONFIG.ZAFRA_INICIO.slice(0,4), inicio: SIGMA_CONFIG.ZAFRA_INICIO,
@@ -466,7 +466,7 @@ function sigmaToast(msg){
   setTimeout(() => el.remove(), 3200);
 }
 
-/** Barra de navegación compartida (sidebar). activePage: "dashboard"|"ordenes"|"equipos"|"qr"|"informes"|"alta"|"gestion"|"analisis"|"repuestos"|"novedades"|"calculo_bombas"|"usuarios"|"cuenta"|"mis_equipos"|"observaciones"|"campanias"|"inspecciones" */
+/** Barra de navegación compartida (sidebar). activePage: "dashboard"|"ordenes"|"equipos"|"qr"|"informes"|"alta"|"gestion"|"analisis"|"repuestos"|"novedades"|"calculo_bombas"|"usuarios"|"cuenta"|"mis_equipos"|"observaciones"|"campanas"|"inspecciones" */
 function sigmaRenderNav(activePage, basePath = ""){
   sigmaSetFavicon(basePath);
 
@@ -500,7 +500,7 @@ function sigmaRenderNav(activePage, basePath = ""){
     observaciones: '<svg viewBox="0 0 24 24"><path d="M21 12a8 8 0 0 1-11.6 7.1L4 20l1-4.6A8 8 0 1 1 21 12z"/><path d="M8.5 11h7M8.5 14h4"/></svg>',
     usuarios: '<svg viewBox="0 0 24 24"><circle cx="9" cy="8" r="3.3"/><path d="M3 20c0-3.3 2.7-6 6-6s6 2.7 6 6"/><path d="M16 4.6a3.3 3.3 0 0 1 0 6.4M18 14.2c2 .7 3.4 2.6 3.4 5.3"/></svg>',
     inspecciones: '<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.5"/><path d="M12 12 8 8.2"/><path d="M12 12l3.4-1.2"/><circle cx="12" cy="12" r="1.1" fill="currentColor" stroke="none"/><path d="M12 3.5V5M20.5 12H19M12 20.5V19M3.5 12H5"/></svg>',
-    campanias: '<svg viewBox="0 0 24 24"><rect x="3.5" y="5" width="17" height="15.5" rx="2.2"/><path d="M3.5 10h17M8 3v4M16 3v4"/><path d="M9 15.2l2.2 2.2 4-4.4"/></svg>'
+    campanas: '<svg viewBox="0 0 24 24"><rect x="3.5" y="5" width="17" height="15.5" rx="2.2"/><path d="M3.5 10h17M8 3v4M16 3v4"/><path d="M9 15.2l2.2 2.2 4-4.4"/></svg>'
   };
 
   const links = [
@@ -514,7 +514,7 @@ function sigmaRenderNav(activePage, basePath = ""){
     {id:"inspecciones", href:`${basePath}inspecciones.html`, label:"Inspección de bombas"},
     {id:"observaciones", href:`${basePath}observaciones.html`, label:"Observaciones"},
     {id:"analisis", href:`${basePath}analisis.html`, label:"Análisis"},
-    {id:"campanias", href:`${basePath}campanias.html`, label:"Campañas"},
+    {id:"campanas", href:`${basePath}campanas.html`, label:"Campañas"},
     {id:"repuestos", href:`${basePath}repuestos.html`, label:"Repuestos"},
     {id:"calculo_bombas", perm:"bombas", href:`${basePath}calculo_bombas.html`, label:"Cálculo de bombas"},
     {id:"alta", href:`${basePath}alta_nuevo_equipo.html`, label:"Alta de equipo"},
