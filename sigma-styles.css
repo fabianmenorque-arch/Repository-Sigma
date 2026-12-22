@@ -103,6 +103,8 @@ code,.mono,.codigo{font-family:var(--font-mono);}
   color:var(--steel-400);text-transform:none;letter-spacing:.03em;display:block;margin-top:.15rem;
 }
 .sigma-nav .links{display:flex;flex-direction:column;gap:.2rem;}
+.sigma-nav .nav-grupo{font-size:.68rem;font-weight:700;letter-spacing:.09em;text-transform:uppercase;color:var(--steel-400);margin:.9rem .6rem .25rem;padding-top:.7rem;border-top:1px solid rgba(255,255,255,.08);}
+.sigma-nav .nav-grupo:first-child{border-top:0;margin-top:.2rem;padding-top:0;}
 .sigma-nav a.nav-link{
   display:flex;align-items:center;gap:.7rem;
   color:var(--steel-400);text-decoration:none;
@@ -139,6 +141,7 @@ code,.mono,.codigo{font-family:var(--font-mono);}
   }
   .sigma-nav .brand{margin-bottom:0;margin-right:1rem;}
   .sigma-nav .links{flex-direction:row;}
+  .sigma-nav .nav-grupo{display:none;}
   .sigma-nav a.nav-link{white-space:nowrap;}
   .sigma-nav .nav-user{margin-top:0;margin-left:auto;padding:0 0 0 1rem;border-top:none;white-space:nowrap;}
 }
