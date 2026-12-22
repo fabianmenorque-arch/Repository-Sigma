@@ -503,27 +503,38 @@ function sigmaRenderNav(activePage, basePath = ""){
     campanas: '<svg viewBox="0 0 24 24"><rect x="3.5" y="5" width="17" height="15.5" rx="2.2"/><path d="M3.5 10h17M8 3v4M16 3v4"/><path d="M9 15.2l2.2 2.2 4-4.4"/></svg>'
   };
 
-  const links = [
-    {id:"mis_equipos", href:`${basePath}mis_equipos.html`, label:"Mis equipos"},
-    {id:"dashboard", href:`${basePath}dashboard.html`, label:"Dashboard"},
-    {id:"novedades", href:`${basePath}novedades.html`, label:"Novedades"},
-    {id:"equipos", href:`${basePath}equipos/index.html`, label:"Equipos"},
-    {id:"qr", href:`${basePath}equipos/qr_codigos.html`, label:"Códigos QR"},
-    {id:"ordenes", href:`${basePath}ordenes.html`, label:"Órdenes de trabajo"},
-    {id:"informes", href:`${basePath}informes.html`, label:"Informes"},
-    {id:"inspecciones", href:`${basePath}inspecciones.html`, label:"Inspección de bombas"},
-    {id:"observaciones", href:`${basePath}observaciones.html`, label:"Observaciones"},
-    {id:"analisis", href:`${basePath}analisis.html`, label:"Análisis"},
-    {id:"campanas", href:`${basePath}campanas.html`, label:"Campañas"},
-    {id:"repuestos", href:`${basePath}repuestos.html`, label:"Repuestos"},
-    {id:"calculo_bombas", perm:"bombas", href:`${basePath}calculo_bombas.html`, label:"Cálculo de bombas"},
-    {id:"alta", href:`${basePath}alta_nuevo_equipo.html`, label:"Alta de equipo"},
-    {id:"gestion", href:`${basePath}gestion_hojas.html`, label:"Gestión"},
-    {id:"usuarios", href:`${basePath}usuarios.html`, label:"Usuarios"}
-  ].filter(l => !sesion || sigmaTienePagina(l.perm || l.id));
-  const linksHtml = links.map(l =>
-    `<a class="nav-link${l.id===activePage?" active":""}" href="${l.href}">${iconos[l.id]}${l.label}</a>`
-  ).join("");
+  // Menú agrupado por tipo de tarea. Cada grupo solo se muestra si el rol tiene al menos una pantalla en él.
+  const grupos = [
+    {titulo:"Inicio", links:[
+      {id:"mis_equipos", href:`${basePath}mis_equipos.html`, label:"Mis equipos"},
+      {id:"dashboard", href:`${basePath}dashboard.html`, label:"Dashboard"},
+      {id:"novedades", href:`${basePath}novedades.html`, label:"Novedades"}]},
+    {titulo:"Equipos", links:[
+      {id:"equipos", href:`${basePath}equipos/index.html`, label:"Equipos"},
+      {id:"alta", href:`${basePath}alta_nuevo_equipo.html`, label:"Alta de equipo"},
+      {id:"qr", href:`${basePath}equipos/qr_codigos.html`, label:"Códigos QR"}]},
+    {titulo:"Trabajo diario", links:[
+      {id:"ordenes", href:`${basePath}ordenes.html`, label:"Órdenes de trabajo"},
+      {id:"informes", href:`${basePath}informes.html`, label:"Informes"},
+      {id:"inspecciones", href:`${basePath}inspecciones.html`, label:"Inspección de bombas"},
+      {id:"observaciones", href:`${basePath}observaciones.html`, label:"Observaciones"},
+      {id:"gestion", href:`${basePath}gestion_hojas.html`, label:"Tareas de gestión"}]},
+    {titulo:"Repuestos", links:[
+      {id:"repuestos", href:`${basePath}repuestos.html`, label:"Repuestos"}]},
+    {titulo:"Análisis", links:[
+      {id:"analisis", href:`${basePath}analisis.html`, label:"Análisis"},
+      {id:"calculo_bombas", perm:"bombas", href:`${basePath}calculo_bombas.html`, label:"Cálculo de bombas"},
+      {id:"campanas", href:`${basePath}campanas.html`, label:"Campañas"}]},
+    {titulo:"Administración", links:[
+      {id:"usuarios", href:`${basePath}usuarios.html`, label:"Usuarios"}]}
+  ];
+  const linksHtml = grupos.map(g => {
+    const visibles = g.links.filter(l => !sesion || sigmaTienePagina(l.perm || l.id));
+    if(!visibles.length) return "";
+    return `<div class="nav-grupo">${g.titulo}</div>` + visibles.map(l =>
+      `<a class="nav-link${l.id===activePage?" active":""}" href="${l.href}">${iconos[l.id]}${l.label}</a>`
+    ).join("");
+  }).join("");
 
   return `
   <nav class="sigma-nav">
